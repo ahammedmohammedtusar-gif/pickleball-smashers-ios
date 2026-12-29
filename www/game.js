@@ -2550,7 +2550,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 /* Free coins: rewarded ad (app only) */
 (function(){const AM=()=>window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.AdMob;
-const AD_ID='ca-app-pub-1219352964000463/2816968978',RW=50;let init=0,busy=0;
+const AD_ID=(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatform()==='ios')?'ca-app-pub-1219352964000463/4127412146':'ca-app-pub-1219352964000463/2816968978',RW=50;let init=0,busy=0;
 const MAX=()=>Math.max(1,+GCFG.adMax||5);const day=()=>new Date().toISOString().slice(0,10);
 const left=()=>{const r=WAL.adr||{};return r.d===day()?Math.max(0,MAX()-(r.n||0)):MAX()};
 function paint(){const b=$('adB');if(!b)return;const on=IS_APP&&!!AM()&&!GCFG.adsOff&&!under13();b.style.display=on?'':'none';if(!on)return;const n=left();b.querySelector('b').textContent=n?'+'+RW+' ('+n+')':T('Tomorrow');b.style.opacity=n?1:.55}
