@@ -1,0 +1,5 @@
+node_modules/
+.netlify/
+firebase-key.json
+*firebase-adminsdk*.json
+.env
