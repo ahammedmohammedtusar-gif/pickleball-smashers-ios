@@ -13,7 +13,7 @@ const config: CapacitorConfig = {
       spm: {
         swiftToolsVersion: '6.1',
         packageOptions: { '@capacitor-firebase/authentication': { symlink: true } },
-        packageTraits: { '@capacitor-firebase/authentication': ['Google'] }
+        packageTraits: { '@capacitor-firebase/authentication': ['Google', 'Facebook'] }
       }
     }
   },
