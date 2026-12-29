@@ -2,6 +2,12 @@
 (function(){
   const native=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
   if(!native)return;
+  if(window.Capacitor.getPlatform&&window.Capacitor.getPlatform()==='ios'){
+    // Apple in-app purchases are being set up; nothing is sold outside the App Store on iPhone.
+    const say=t=>{try{shMsg(t)}catch(e){alert(t)}};
+    window.IAP={has:()=>false,buy(){say('Purchases are coming soon on iPhone. Keep playing to earn coins!')}};
+    return;
+  }
   // our item id -> Google Play product id
   const PLAY={c0:'coins_500',c1:'coins_1200',c2:'coins_3000',c3:'coins_7000',g0:'gems_50',g1:'gems_150',g2:'gems_400',pass:'season_pass',char:'custom_character'};
   const BACK={};Object.keys(PLAY).forEach(k=>BACK[PLAY[k]]=k);
