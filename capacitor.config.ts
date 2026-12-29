@@ -20,7 +20,7 @@ const config: CapacitorConfig = {
   plugins: {
     SplashScreen: { launchShowDuration: 1500, launchAutoHide: true, backgroundColor: '#0d0620', showSpinner: false },
     StatusBar: { overlaysWebView: true, style: 'DARK' },
-    FirebaseAuthentication: { skipNativeAuth: true, providers: ['google.com', 'apple.com'] }
+    FirebaseAuthentication: { skipNativeAuth: true, providers: ['google.com', 'apple.com', 'facebook.com'] }
   }
 };
 
