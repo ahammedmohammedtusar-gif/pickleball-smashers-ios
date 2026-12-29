@@ -119,7 +119,9 @@ function demo(){
 async function firebase(conf){
   const V='https://www.gstatic.com/firebasejs/10.12.2/';
   const [{initializeApp},au,fs]=await Promise.all([import(V+'firebase-app.js'),import(V+'firebase-auth.js'),import(V+'firebase-firestore.js')]);
-  const app=initializeApp(conf),auth=au.getAuth(app),db=fs.getFirestore(app),{doc,getDoc,setDoc,updateDoc,deleteDoc,collection,query,where,orderBy,limit,getDocs,addDoc,onSnapshot,increment,runTransaction,serverTimestamp,arrayUnion,getCountFromServer}=fs;
+  /* on iPhone, getAuth() hangs inside the app (its popup helper never loads), so start auth without it */
+  const NATIVE_=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+  const app=initializeApp(conf),auth=NATIVE_?au.initializeAuth(app,{persistence:[au.indexedDBLocalPersistence,au.browserLocalPersistence]}):au.getAuth(app),db=fs.getFirestore(app),{doc,getDoc,setDoc,updateDoc,deleteDoc,collection,query,where,orderBy,limit,getDocs,addDoc,onSnapshot,increment,runTransaction,serverTimestamp,arrayUnion,getCountFromServer}=fs;
   const C={mode:'firebase',user:null};
   async function ensureProfile(u){const ref=doc(db,'users',u.uid);let s=await getDoc(ref);
     if(!s.exists()){let pid;for(let i=0;i<5;i++){pid='PS'+rid(6);const p=await getDoc(doc(db,'pids',pid));if(!p.exists())break}
