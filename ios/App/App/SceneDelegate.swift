@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import StoreKit
 #if canImport(FBSDKCoreKit)
 import FBSDKCoreKit
 #endif
@@ -11,7 +12,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
-        window?.rootViewController = CAPBridgeViewController()
+        window?.rootViewController = GameViewController()
         window?.makeKeyAndVisible()
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
@@ -28,5 +29,88 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
         SceneDelegateProxy.shared.scene(scene, continue: userActivity)
+    }
+}
+
+
+/* The game's own view controller: same as Capacitor's, plus the Apple purchase plugin. */
+class GameViewController: CAPBridgeViewController {
+    override open func capacitorDidLoad() {
+        bridge?.registerPluginInstance(AppleIAPPlugin())
+    }
+}
+
+/* Apple in-app purchases (StoreKit 2). The game calls window.Capacitor.Plugins.AppleIAP.
+   Each purchase comes back as Apple's signed record (jws); our server checks it before adding coins,
+   and only then does the game call finish(). */
+@objc(AppleIAPPlugin)
+public class AppleIAPPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "AppleIAPPlugin"
+    public let jsName = "AppleIAP"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "products", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "buy", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pending", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise)
+    ]
+    private var updates: Task<Void, Never>?
+
+    private static func pack(_ r: VerificationResult<Transaction>) -> [String: String]? {
+        guard case .verified(let t) = r else { return nil }
+        return ["jws": r.jwsRepresentation, "id": String(t.id), "product": t.productID]
+    }
+
+    override public func load() {
+        updates = Task { [weak self] in
+            for await r in Transaction.updates {
+                if let d = AppleIAPPlugin.pack(r) { self?.notifyListeners("transaction", data: d) }
+            }
+        }
+    }
+
+    @objc func products(_ call: CAPPluginCall) {
+        let ids = call.getArray("ids", String.self) ?? []
+        Task {
+            do {
+                let ps = try await Product.products(for: ids)
+                call.resolve(["products": ps.map { ["id": $0.id, "price": $0.displayPrice, "title": $0.displayName] }])
+            } catch { call.reject(error.localizedDescription) }
+        }
+    }
+
+    @objc func buy(_ call: CAPPluginCall) {
+        guard let id = call.getString("id") else { call.reject("Missing product"); return }
+        Task {
+            do {
+                guard let p = try await Product.products(for: [id]).first else { call.reject("This item is not available yet."); return }
+                let r = try await p.purchase()
+                switch r {
+                case .success(let v):
+                    if var d = AppleIAPPlugin.pack(v) { d["status"] = "ok"; call.resolve(d) }
+                    else { call.reject("Apple could not confirm this purchase.") }
+                case .userCancelled: call.resolve(["status": "cancelled"])
+                case .pending: call.resolve(["status": "pending"])
+                @unknown default: call.resolve(["status": "unknown"])
+                }
+            } catch { call.reject(error.localizedDescription) }
+        }
+    }
+
+    @objc func pending(_ call: CAPPluginCall) {
+        Task {
+            var list: [[String: String]] = []
+            for await r in Transaction.unfinished { if let d = AppleIAPPlugin.pack(r) { list.append(d) } }
+            call.resolve(["list": list])
+        }
+    }
+
+    @objc func finish(_ call: CAPPluginCall) {
+        let id = call.getString("id") ?? ""
+        Task {
+            for await r in Transaction.unfinished {
+                if case .verified(let t) = r, String(t.id) == id { await t.finish() }
+            }
+            call.resolve()
+        }
     }
 }
