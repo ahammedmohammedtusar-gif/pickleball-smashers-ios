@@ -289,7 +289,7 @@ async function realBuy(item,btn){if(IS_APP&&!window.IAP){return shMsg('Purchases
 function buyGate(){if(canTestBuy())return false;if(payReady())return false;shMsg('Purchases are coming soon. Earn free coins and gems from matches, missions, daily rewards and ads.');return true}
 
 /* ---- what's new + app update flyer ---- */
-const WHATSNEW={id:'2.4',ver:'2.4',items:['📣 Update news and app update alerts','🏆 Tournaments with friends (bots fill spots)','📤 Share codes on WhatsApp, Instagram & more','📱 Game links open right in the app','⚡ Less lag + connection signal badge','👥 Your team always on the left']};
+const WHATSNEW={id:'2.7',ver:'2.7',items:['📱 Looks great on iPad and tablets','📣 Update news and app update alerts','🏆 Tournaments with friends (bots fill spots)','📤 Share codes on WhatsApp, Instagram & more','📱 Game links open right in the app','⚡ Less lag + connection signal badge','👥 Your team always on the left']};
 const STORE_A='https://play.google.com/store/apps/details?id=com.sssglobalsupply.pickleballsmashers';
 function flyer(title,body,acts){const old=$('flyer');if(old)old.remove();const d=document.createElement('div');d.id='flyer';
   d.innerHTML='<div class="fw"><button class="fx" aria-label="Close"></button><div class="fc"><div class="ft">'+title+'</div>'+body+'</div><div class="fa"></div></div>';
@@ -449,7 +449,7 @@ let earned=0;function earn(c,gm){WAL.coins+=c;if(gm)WAL.gems+=gm;earned+=c;LASTG
 /* ---------- canvas + projection ---------- */
 const cv=$('court'),g=cv.getContext('2d'),wrap=$('wrap');
 let W=1,H=1,S=1,OX=0,OY=0,dpr=1,CI=null,SC=1;
-function size(){const r=wrap.getBoundingClientRect(),ph=innerWidth<820||innerHeight<520,m=ph?2:12;let rv=0;try{const wc=$('wch');if(wc&&!wc.hidden&&innerHeight>innerWidth)rv=wc.offsetHeight+6}catch(e){}const avH=Math.max(100,r.height-m-rv),avW=Math.min(r.width-m,ph?720:560);
+function size(){const r=wrap.getBoundingClientRect(),ph=innerWidth<820||innerHeight<520,m=ph?2:12;let rv=0;try{const wc=$('wch');if(wc&&!wc.hidden&&innerHeight>innerWidth)rv=wc.offsetHeight+6}catch(e){}const avH=Math.max(100,r.height-m-rv),avW=Math.min(r.width-m,ph?720:560*(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--uiz'))||1));
   const asp=CI?CI.w/CI.h:27/62,land=innerWidth>innerHeight&&innerHeight<600,zf=land?1.32:1;let h=avH*zf,w=h*asp;if(w>avW){w=avW;h=w/asp}cv.style.marginTop=land&&h>avH?(-(h-avH)*.55)+'px':'';cv.style.marginBottom=land&&h>avH?(-(h-avH)*.45)+'px':rv?rv+'px':'';
   dpr=Math.min(window.devicePixelRatio||1,GCFG.dprMax?+GCFG.dprMax:2,gfxSmooth()?1.5:3);cv.style.width=w+'px';cv.style.height=h+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
   W=w;H=h;S=w/27;OX=w/2;OY=S*34;SC=CI?w/CI.w:1;padPos(r,w)}
