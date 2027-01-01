@@ -156,11 +156,11 @@ function applyLang(){const l=WAL.lang||'en';document.documentElement.lang=l;
 const BAD=['fuck','shit','bitch','bastard','asshole','dick','pussy','cunt','slut','whore','nigger','nigga','faggot','retard','porn','sex','nazi','hitler','rape','chutiya','madarchod','bhenchod','harami','kutta','randi','gandu','khanki'];
 function cleanTxt(s){let o=s;for(const w of BAD){o=o.replace(new RegExp('(^|[^a-z])('+w.split('').join('[^a-z\\s]?')+')(?=[^a-z]|$)','gi'),(m,p,x)=>p+'*'.repeat(x.length))}return o}
 /* ---------- age check ---------- */
-const isKid=()=>!!WAL.kid;
+const isKid=()=>WAL.byr?new Date().getFullYear()-WAL.byr<=13:!!WAL.kid;
 function kidBlock(){if(!isKid())return false;shMsg('Purchases are turned off for players under 13.');return true}
 function ageCheck(next){sheet('Welcome!',()=>{const y=new Date().getFullYear();
-  $('shB').innerHTML='<p>What year were you born? This keeps the game safe for younger players.</p><div class="fld"><select id="byr" style="width:100%;font:800 18px Nunito;padding:10px;border-radius:12px;border:2px solid var(--gold);background:#0d0620;color:#fff">'+Array.from({length:90},(_,i)=>y-5-i).map(v=>'<option'+(v===y-20?' selected':'')+'>'+v+'</option>').join('')+'</select></div><div class="row"><button class="btn gold" id="byOk">Continue</button></div><p style="font-size:12px;color:var(--soft)">Under 13: no chat, no ads and no purchases.</p>';
-  $('byOk').onclick=()=>{const age=y-+$('byr').value;WAL.age=true;WAL.byr=+$('byr').value;WAL.kid=age<13;saveW();$('sheet').hidden=true;applyKid();try{tallSet();if($('homeT'))buildHomeT()}catch(e){}next()}});$('shX').hidden=true}
+  $('shB').innerHTML='<p>What year were you born?</p><div class="fld"><select id="byr" style="width:100%;font:800 18px Nunito;padding:10px;border-radius:12px;border:2px solid var(--gold);background:#0d0620;color:#fff" aria-label="Year you were born"><option value="" selected disabled>Choose your birth year</option>'+Array.from({length:100},(_,i)=>y-i).map(v=>'<option>'+v+'</option>').join('')+'</select></div><div class="row"><button class="btn gold" id="byOk">Continue</button></div>';
+  $('byOk').onclick=()=>{if(!$('byr').value)return shMsg('Please choose your birth year.');const age=y-+$('byr').value;WAL.age=true;WAL.byr=+$('byr').value;WAL.kid=age<=13;saveW();$('sheet').hidden=true;applyKid();try{tallSet();if($('homeT'))buildHomeT()}catch(e){}next()}});$('shX').hidden=true}
 function applyKid(){const c=$('chatB');if(c)c.hidden=isKid()}
 /* ---------- invite friends ---------- */
 function myCode(){if(!WAL.code){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';WAL.code='PS'+Array.from({length:6},()=>A[Math.floor(Math.random()*A.length)]).join('');saveW()}return WAL.code}
@@ -202,7 +202,7 @@ function emailSheet(){sheet('Email sign-in',()=>{$('shB').innerHTML='<div class=
   const v=()=>[$('emE').value.trim(),$('emP').value];const C=window.CLOUD;
   $('emIn').onclick=()=>{const [e,p]=v();doSignIn('email',()=>C.signInEmail(e,p,false))};$('emNew').onclick=()=>{const [e,p]=v();doSignIn('email',()=>C.signInEmail(e,p,true))};
   $('emFg').onclick=async()=>{const [e]=v();if(!e)return shMsg('Type your email first, then tap Forgot password.');try{await C.resetPass(e);shMsg('Check your email for a link to reset your password.')}catch(er){shMsg(authMsg(er,'email'))}}})}
-async function doSignIn(prov,fn){const C=window.CLOUD;if(prov==='email'&&!fn)return emailSheet();try{shMsg('Signing in…');await (fn?fn():C.signIn(prov));const r=await C.loadWal();
+async function doSignIn(prov,fn){const C=window.CLOUD;if(isKid())return shMsg('Sign-in is for players 13 and older. You can still play, and your progress is saved on this device.');if(prov==='email'&&!fn)return emailSheet();try{shMsg('Signing in…');await (fn?fn():C.signIn(prov));const r=await C.loadWal();
     if(r&&r.wal&&JSON.stringify(r.wal)!==JSON.stringify(WAL)){return sheet('Choose your save',()=>{$('shB').innerHTML='<p>This account already has saved progress. Which one do you want to keep?</p><div class="list"><button class="div" id="useC"><div><b>Cloud save</b><small>'+walSum(r.wal)+'</small></div></button><button class="div" id="useD"><div><b>This device</b><small>'+walSum(WAL)+'</small></div></button></div><p style="font-size:12px;color:var(--soft)">The one you don\'t pick is replaced.</p>';
       $('useC').onclick=()=>{useWal(r.wal);accountSheet();shMsg('Cloud save loaded!')};$('useD').onclick=()=>{C.saveWal(WAL);accountSheet();shMsg('This device is now saved to your account.')}})}
     await C.saveWal(WAL);cloudExtras();shRender();shMsg('Signed in! Your progress is saved to your account.')}catch(e){shMsg(authMsg(e,prov))}}
