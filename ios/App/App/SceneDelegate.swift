@@ -1,6 +1,9 @@
 import UIKit
 import Capacitor
 import StoreKit
+#if canImport(DeclaredAgeRange)
+import DeclaredAgeRange
+#endif
 #if canImport(FBSDKCoreKit)
 import FBSDKCoreKit
 #endif
@@ -37,6 +40,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 class GameViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(AppleIAPPlugin())
+        bridge?.registerPluginInstance(AgeCheckPlugin())
     }
 }
 
@@ -112,5 +116,44 @@ public class AppleIAPPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             call.resolve()
         }
+    }
+}
+
+/* Age check for laws such as the Texas App Store Accountability Act.
+   Asks Apple only where the law requires it. Only an age group is read, never a birth date, and nothing is stored or sent. */
+@objc(AgeCheckPlugin)
+public class AgeCheckPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "AgeCheckPlugin"
+    public let jsName = "AgeCheck"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "get", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func get(_ call: CAPPluginCall) {
+        #if canImport(DeclaredAgeRange)
+        if #available(iOS 26.4, *) {
+            Task { @MainActor in
+                var required = false
+                do {
+                    required = try await AgeRangeService.shared.isEligibleForAgeFeatures
+                    guard required, let vc = self.bridge?.viewController else {
+                        call.resolve(["band": "unknown", "required": required])
+                        return
+                    }
+                    let answer = try await AgeRangeService.shared.requestAgeRange(ageGates: 13, 16, 18, in: vc)
+                    var band = "unknown"
+                    if case let .sharing(range) = answer {
+                        let low = range.lowerBound ?? 0
+                        band = low >= 18 ? "18" : low >= 16 ? "16" : low >= 13 ? "13" : "0"
+                    }
+                    call.resolve(["band": band, "required": true])
+                } catch {
+                    call.resolve(["band": "unknown", "required": required])
+                }
+            }
+            return
+        }
+        #endif
+        call.resolve(["band": "unknown", "required": false])
     }
 }

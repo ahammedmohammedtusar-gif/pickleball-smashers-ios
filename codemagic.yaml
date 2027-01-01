@@ -26,7 +26,7 @@ workflows:
         script: |
           cd ios/App
           agvtool new-version -all $(($BUILD_NUMBER + 1))
-          agvtool new-marketing-version 2.7
+          agvtool new-marketing-version 2.8
       - name: Build IPA
         script: |
           xcode-project build-ipa \

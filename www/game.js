@@ -156,7 +156,14 @@ function applyLang(){const l=WAL.lang||'en';document.documentElement.lang=l;
 const BAD=['fuck','shit','bitch','bastard','asshole','dick','pussy','cunt','slut','whore','nigger','nigga','faggot','retard','porn','sex','nazi','hitler','rape','chutiya','madarchod','bhenchod','harami','kutta','randi','gandu','khanki'];
 function cleanTxt(s){let o=s;for(const w of BAD){o=o.replace(new RegExp('(^|[^a-z])('+w.split('').join('[^a-z\\s]?')+')(?=[^a-z]|$)','gi'),(m,p,x)=>p+'*'.repeat(x.length))}return o}
 /* ---------- age check ---------- */
-const isKid=()=>WAL.byr?new Date().getFullYear()-WAL.byr<=13:!!WAL.kid;
+/* Age group from Apple or Google, asked only where the law requires it (for example Texas). Kept in memory only, never saved or sent. */
+const AGE={band:'unknown',required:false};
+AGE.ready=(async()=>{const C=window.Capacitor,P=C&&C.Plugins&&C.Plugins.AgeCheck;if(!P||!C.isNativePlatform||!C.isNativePlatform())return;
+ try{const r=await P.get();if(r){AGE.band=r.band||'unknown';AGE.required=!!r.required}}catch(e){}})();
+const ageWait=()=>Promise.race([AGE.ready,new Promise(r=>setTimeout(r,20000))]);
+const ageChild=()=>AGE.band==='0',ageMinor=()=>AGE.band!=='18'&&(AGE.band!=='unknown'||AGE.required);
+AGE.ready.then(()=>{try{applyKid()}catch(e){}});
+const isKid=()=>ageChild()?true:WAL.byr?new Date().getFullYear()-WAL.byr<=13:!!WAL.kid;
 function kidBlock(){if(!isKid())return false;shMsg('Purchases are turned off for players under 13.');return true}
 function ageCheck(next){sheet('Welcome!',()=>{const y=new Date().getFullYear();
   $('shB').innerHTML='<p>What year were you born?</p><div class="fld"><select id="byr" style="width:100%;font:800 18px Nunito;padding:10px;border-radius:12px;border:2px solid var(--gold);background:#0d0620;color:#fff" aria-label="Year you were born"><option value="" selected disabled>Choose your birth year</option>'+Array.from({length:100},(_,i)=>y-i).map(v=>'<option>'+v+'</option>').join('')+'</select></div><div class="row"><button class="btn gold" id="byOk">Continue</button></div>';
@@ -202,7 +209,7 @@ function emailSheet(){sheet('Email sign-in',()=>{$('shB').innerHTML='<div class=
   const v=()=>[$('emE').value.trim(),$('emP').value];const C=window.CLOUD;
   $('emIn').onclick=()=>{const [e,p]=v();doSignIn('email',()=>C.signInEmail(e,p,false))};$('emNew').onclick=()=>{const [e,p]=v();doSignIn('email',()=>C.signInEmail(e,p,true))};
   $('emFg').onclick=async()=>{const [e]=v();if(!e)return shMsg('Type your email first, then tap Forgot password.');try{await C.resetPass(e);shMsg('Check your email for a link to reset your password.')}catch(er){shMsg(authMsg(er,'email'))}}})}
-async function doSignIn(prov,fn){const C=window.CLOUD;if(isKid())return shMsg('Sign-in is for players 13 and older. You can still play, and your progress is saved on this device.');if(prov==='email'&&!fn)return emailSheet();try{shMsg('Signing in…');await (fn?fn():C.signIn(prov));const r=await C.loadWal();
+async function doSignIn(prov,fn){const C=window.CLOUD;await ageWait();if(isKid())return shMsg('Sign-in is for players 13 and older. You can still play, and your progress is saved on this device.');if(prov==='email'&&!fn)return emailSheet();try{shMsg('Signing in…');await (fn?fn():C.signIn(prov));const r=await C.loadWal();
     if(r&&r.wal&&JSON.stringify(r.wal)!==JSON.stringify(WAL)){return sheet('Choose your save',()=>{$('shB').innerHTML='<p>This account already has saved progress. Which one do you want to keep?</p><div class="list"><button class="div" id="useC"><div><b>Cloud save</b><small>'+walSum(r.wal)+'</small></div></button><button class="div" id="useD"><div><b>This device</b><small>'+walSum(WAL)+'</small></div></button></div><p style="font-size:12px;color:var(--soft)">The one you don\'t pick is replaced.</p>';
       $('useC').onclick=()=>{useWal(r.wal);accountSheet();shMsg('Cloud save loaded!')};$('useD').onclick=()=>{C.saveWal(WAL);accountSheet();shMsg('This device is now saved to your account.')}})}
     await C.saveWal(WAL);cloudExtras();shRender();shMsg('Signed in! Your progress is saved to your account.')}catch(e){shMsg(authMsg(e,prov))}}
@@ -2262,8 +2269,8 @@ function myCharSheet(){const C=window.CLOUD;if(!cuOn())return cuSoon();if(!C.use
     '<p class="curule">👕 Dress rule: clothes must be modest. Nothing tight, short or revealing. No brand logos. Requests that break this are returned.</p>'+
     '<label class="cuchk"><input type="checkbox" id="cuA"><span>I am 18 or older and this is <b>my own face</b>, taken live just now.</span></label><label class="cuchk"><input type="checkbox" id="cuT"><span>I agree to the <a href="terms.html" target="_blank">Terms</a>. I am responsible for my photo, and the game can remove my character if there is a problem.</span></label><div class="row"><button class="btn gold" id="cuGo">Send request</button></div>';
   b.innerHTML=h;
-  if($('cuPay'))$('cuPay').onclick=()=>{if(kidBlock())return;if(isKid())return shMsg('Custom characters are for players 18+.');if(!canTestBuy()&&payReady())return realBuy('char',$('cuPay'));if(buyGate())return;WAL.cticket=(WAL.cticket||0)+1;saveW();shRender()};
-  if($('cuGem'))$('cuGem').onclick=()=>{if(isKid())return shMsg('Custom characters are for players 18+.');if(!IS_ADMIN&&WAL.gems<CUPR().g)return shMsg('You need '+CUPR().g+' gems. You have '+WAL.gems+'.');if(!IS_ADMIN)WAL.gems-=CUPR().g;cstat('gemsOut',CUPR().g);WAL.cticket=(WAL.cticket||0)+1;saveW();homeHud();SFX.coin();shRender()};
+  if($('cuPay'))$('cuPay').onclick=()=>{if(kidBlock())return;if(isKid()||ageMinor())return shMsg('Custom characters are for players 18+.');if(!canTestBuy()&&payReady())return realBuy('char',$('cuPay'));if(buyGate())return;WAL.cticket=(WAL.cticket||0)+1;saveW();shRender()};
+  if($('cuGem'))$('cuGem').onclick=()=>{if(isKid()||ageMinor())return shMsg('Custom characters are for players 18+.');if(!IS_ADMIN&&WAL.gems<CUPR().g)return shMsg('You need '+CUPR().g+' gems. You have '+WAL.gems+'.');if(!IS_ADMIN)WAL.gems-=CUPR().g;cstat('gemsOut',CUPR().g);WAL.cticket=(WAL.cticket||0)+1;saveW();homeHud();SFX.coin();shRender()};
   let pic='',src='';const show=()=>{$('cuPrev').innerHTML='<img src="'+pic+'" alt="" style="max-height:140px;border-radius:12px;display:block;margin:4px auto">';$('cuShot').textContent='🔄 Retake selfie'};
   if($('cuSC')){const sw=()=>{$('cuSCw').style.background=CUHEX[$('cuSC').value];$('cuPCw').style.background=CUHEX[$('cuPC').value]};$('cuPC').value='Black';$('cuSC').value='Royal blue';$('cuSC').onchange=$('cuPC').onchange=sw;sw()}
   if($('cuShot'))$('cuShot').onclick=()=>{if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)cuCam((d,how)=>{if(d){pic=d;src=how;show()}else $('cuF').click()});else $('cuF').click()};
@@ -2555,10 +2562,10 @@ const MAX=()=>Math.max(1,+GCFG.adMax||5);const day=()=>new Date().toISOString().
 const left=()=>{const r=WAL.adr||{};return r.d===day()?Math.max(0,MAX()-(r.n||0)):MAX()};
 function paint(){const b=$('adB');if(!b)return;const on=IS_APP&&!!AM()&&!GCFG.adsOff&&!under13();b.style.display=on?'':'none';if(!on)return;const n=left();b.querySelector('b').textContent=n?'+'+RW+' ('+n+')':T('Tomorrow');b.style.opacity=n?1:.55}
 async function ini(){if(init)return;const A=AM();await A.initialize({});try{const c=await A.requestConsentInfo();if(c&&c.isConsentFormAvailable&&c.status==='REQUIRED')await A.showConsentForm()}catch(e){}init=1}
-async function watch(){if(busy)return;if(under13())return;if(!left()){toast('Come back tomorrow for more free coins');return}const A=AM();if(!A)return;busy=1;let got=0;const hs=[];
+async function watch(){if(busy)return;await ageWait();if(busy||under13())return;if(!left()){toast('Come back tomorrow for more free coins');return}const A=AM();if(!A)return;busy=1;let got=0;const hs=[];
 try{await ini();toast('Loading ad…');let done;const end=new Promise(r=>{done=r;setTimeout(r,180000)});
 hs.push(await A.addListener('onRewardedVideoAdReward',()=>{got=1}));hs.push(await A.addListener('onRewardedVideoAdDismissed',()=>done()));hs.push(await A.addListener('onRewardedVideoAdFailedToShow',()=>done()));
-await A.prepareRewardVideoAd({adId:AD_ID});const r=await A.showRewardVideoAd();if(r&&+r.amount>0)got=1;await end}
+await A.prepareRewardVideoAd({adId:AD_ID,npa:ageMinor()});const r=await A.showRewardVideoAd();if(r&&+r.amount>0)got=1;await end}
 catch(e){toast('No ad right now. Try again later.')}finally{hs.forEach(h=>{try{h.remove()}catch(e){}});busy=0}
 if(got){const d=day();if(!WAL.adr||WAL.adr.d!==d)WAL.adr={d,n:0};WAL.adr.n++;WAL.coins+=RW;cstat('adCoins',RW);saveW();homeHud();toast('+'+RW+' coins!')}paint()}
 function boot(){const b=$('adB');if(b)b.onclick=watch;paint();setInterval(paint,5000)}
